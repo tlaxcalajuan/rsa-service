@@ -31,9 +31,54 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Los endpoints se implementarán en los siguientes pasos...
-  res.writeHead(404);
-  res.end('Endpoint not implemented yet');
+  /**
+   * Endpoint POST /encrypt
+   * Recibe un texto plano y devuelve su representación encriptada en base64.
+   */
+  if (req.method === 'POST' && req.url === '/encrypt') {
+    let body = '';
+
+    req.on('data', chunk => {
+      body += chunk.toString();
+    });
+
+    req.on('end', () => {
+      try {
+        const { text } = JSON.parse(body);
+
+        if (!text) {
+            res.writeHead(400);
+            return res.end('Missing "text" field');
+        }
+
+        const buffer = Buffer.from(text, 'utf-8');
+
+        // Proceso de encriptación pública usando RSA con padding OAEP
+        const encrypted = crypto.publicEncrypt(
+          {
+            key: publicKey,
+            padding: crypto.constants.RSA_PKCS1_OAEP_PADDING,
+            oaepHash: 'sha256'
+          },
+          buffer
+        );
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          original: text,
+          encrypted: encrypted.toString('base64')
+        }));
+
+      } catch (error) {
+        res.writeHead(400);
+        res.end('Error en request');
+      }
+    });
+  } 
+  else {
+    res.writeHead(404);
+    res.end('Not found');
+  }
 });
 
 const PORT = process.env.PORT || 3000;
